@@ -1,0 +1,47 @@
+# Generated data & artifacts
+data/
+scratchpad/
+scratchpad
+benchmark_cache/
+top_benchmark/
+
+# Caches
+__pycache__/
+*.pyc
+*_cache*.json
+price_cache*
+*.cache
+
+# Environments
+.venv/
+venv/
+env/
+
+# Logs / runtime
+*.log
+*.pid
+
+# Generated analysis outputs (proprietary / session-specific — never commit)
+event_study*.json
+conviction_report*.json
+cta_*graded*.json
+fda_backtest*.json
+top_validation*.json
+hardened_validation*.json
+catalysts_latest.json
+backtest_summary.json
+event_study_history.json
+
+# Private analysis scripts — not part of the open core (never publish)
+conviction_report.py
+cta_indication_grade.py
+cta_somatic_grade.py
+fda_decision_backtest.py
+monthly_backtest.py
+pharma_batch.py
+verify_somatic_integration.py
+top_validation.py
+hardened_validation.py
+
+# OS
+.DS_Store

@@ -1,0 +1,37 @@
+{
+  "_note": "Disease universe the radar covers. need_weight is a manual override; if null the agent computes need from CT.gov failure ratio + FAERS burden. Expand freely.",
+  "diseases": [
+    {
+      "name": "pancreatic carcinoma",
+      "need_weight": null
+    },
+    {
+      "name": "glioblastoma",
+      "need_weight": null
+    },
+    {
+      "name": "amyotrophic lateral sclerosis",
+      "need_weight": null
+    },
+    {
+      "name": "lupus",
+      "need_weight": null
+    },
+    {
+      "name": "ulcerative colitis",
+      "need_weight": null
+    },
+    {
+      "name": "idiopathic pulmonary fibrosis",
+      "need_weight": null
+    },
+    {
+      "name": "Parkinson disease",
+      "need_weight": null
+    },
+    {
+      "name": "treatment resistant depression",
+      "need_weight": null
+    }
+  ]
+}
