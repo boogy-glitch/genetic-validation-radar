@@ -51,3 +51,7 @@ tv_batch.py
 phase1_screen.py
 research_cache/
 momentum_thesis.py
+build_starter.py
+claude_science_starter/
+rerun_l2g.py
+rerun_l2g_positive.py

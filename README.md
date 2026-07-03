@@ -69,6 +69,13 @@ Grading is **indication-specific**: a gene is graded for the disease under study
 association anywhere — a distinction that matters, because almost any gene has *some* Mendelian hit
 somewhere, and ignoring it makes "conviction" meaningless.
 
+**L2G causal-gene gate.** The GWAS germline tier is gated on Open Targets **Locus-to-Gene (L2G)**
+causal-gene confidence: a GWAS association whose causal gene is uncertain (low L2G) is *dropped*, not
+graded. This was validated on the TOP/HINT benchmark — weak-L2G GWAS associations predict trial
+success **worse than having no genetic evidence at all**, so crediting them injects false conviction.
+The gate removes pleiotropy/wrong-gene noise (e.g. `SOD1 → male-pattern-baldness / cervical carcinoma`)
+in a principled way; Mendelian and somatic grades are never gated. Locked by golden tests.
+
 ## Open data only — no keys, no scraping
 
 | Source | Use |
@@ -107,7 +114,7 @@ python3 research_agent.py SOD1 "amyotrophic lateral sclerosis"
 
 # Validation + regression tests
 python3 backtest.py
-python3 tests_golden.py               # 20 golden tests (incl. Layer-2 boundedness + score-immutability)
+python3 tests_golden.py               # 23 golden tests (incl. Layer-2 boundedness, score-immutability, and the L2G gate)
 ```
 
 Requires only Python 3.9+ and network access to the public APIs above.
@@ -141,7 +148,7 @@ python3 benchmark_validation.py --benchmark-dir clinical-trial-outcome-predictio
 | `backtest.py` | held-out genetics-vs-outcome backtest |
 | `benchmark_validation.py` | TOP/HINT public-benchmark evaluation harness |
 | `report.py` | HTML report renderer |
-| `tests_golden.py` | 20 golden regression tests |
+| `tests_golden.py` | 23 golden regression tests |
 | `diseases.json` | disease universe the radar covers |
 
 ## Built with Claude — Life Sciences hackathon

@@ -237,6 +237,31 @@ def _tier_of(datasource_scores: list) -> str:
     return best
 
 
+# ── L2G causal-gene gate (GWAS tier) ──────────────────────────────────────────
+# Open Targets exposes the Locus-to-Gene (L2G) causal-gene confidence as the
+# `gwas_credible_sets` datasource score (aggregated from the max L2G posterior over fine-mapped
+# credible sets). Validated on the TOP/HINT benchmark (2026): a GWAS association whose causal-gene
+# confidence is LOW (weak L2G) predicts trial success WORSE than having no genetic evidence at all
+# — only high-L2G (confident causal-gene) assignments beat baseline. So we GATE the GWAS germline
+# tier: a GWAS-driven grade is only credited when L2G ≥ the threshold; weak-L2G GWAS associations
+# are dropped as pleiotropy/wrong-gene noise (this removes junk like SOD1→male-pattern-baldness).
+# Mendelian/burden grades are unaffected — they don't rest on locus-to-gene inference.
+_L2G_DS = {"gwas_credible_sets", "ot_genetics_portal"}
+_L2G_GATE = 0.50
+# L2G-POSITIVE: a CONFIDENT causal-gene GWAS hit (high L2G) is credited a germline B even when the
+# aggregate genetic_association score is below the GWAS-B threshold — causal-gene confidence is the
+# signal Minikel shows matters, and our aggregate can under-score a clean single-locus assignment.
+_L2G_STRONG = 0.70
+_L2G_POSITIVE = True     # toggled off only in validation to isolate the feature's contribution
+
+
+def _l2g_of(datasource_scores: list) -> float:
+    """L2G causal-gene confidence for a target-disease row (max over the GWAS credible-set /
+    genetics-portal datasource scores)."""
+    return max((s.get("score", 0.0) for s in datasource_scores or []
+                if s.get("id") in _L2G_DS), default=0.0)
+
+
 def _grade_of(tier: str, gen: float) -> str:
     if tier == "Mendelian" and gen >= 0.70:
         return "A"
@@ -452,19 +477,26 @@ def _gene_disease_opps(ensg: str, label: str = "") -> list[dict]:
                     if s["id"] == "genetic_association"), 0.0)
         som, has_driver = _somatic_of(r.get("datatypeScores"), r.get("datasourceScores"))
         som_grade = _somatic_grade_of(som, has_driver)
-        # Keep a row if it clears EITHER the germline floor or the somatic floor.
-        if gen < _GEN_MIN and som_grade is None:
+        tier  = _tier_of(r.get("datasourceScores"))
+        l2g = _l2g_of(r.get("datasourceScores"))
+        # L2G causal-gene gate: a GWAS-driven germline signal with low L2G is worse than no
+        # evidence (TOP/HINT-validated) → do not let it count as germline. Mendelian/burden pass.
+        germline_ok = gen >= _GEN_MIN and not (tier == "GWAS" and l2g < _L2G_GATE)
+        # Keep a row if it clears EITHER the (gated) germline floor or the somatic floor.
+        if not germline_ok and som_grade is None:
             continue
         dis = r.get("disease", {})
         tas = dis.get("therapeuticAreas", [])
         if _is_junk_disease(dis.get("name", ""), tas):
             continue
-        tier  = _tier_of(r.get("datasourceScores"))
         grade = _grade_of(tier, gen)
-        # Axis: germline (genetic_association drives), somatic (oncology-driver only), or both.
-        if gen >= _GEN_MIN and som_grade:
+        # L2G-positive: upgrade a gate-passing GWAS-C to B when L2G is strong (confident causal gene).
+        if _L2G_POSITIVE and germline_ok and tier == "GWAS" and grade == "C" and l2g >= _L2G_STRONG:
+            grade = "B"
+        # Axis: germline (genetic_association drives, L2G-gated), somatic-driver, or both.
+        if germline_ok and som_grade:
             axis = "both"
-        elif gen >= _GEN_MIN:
+        elif germline_ok:
             axis = "germline"
         else:
             # Pure somatic-driver row: present the somatic grade/tier/score as primary so it
@@ -489,6 +521,7 @@ def _gene_disease_opps(ensg: str, label: str = "") -> list[dict]:
             "axis":          axis,
             "somatic_score": round(som, 3),
             "somatic_grade": som_grade,
+            "l2g_score":     round(l2g, 3),
             "evidence_count": n_sources,
             "total_score":   round(r.get("score", 0), 3),
             "ot_evidence":   f"https://platform.opentargets.org/evidence/{ensg}/{dis.get('id','')}",

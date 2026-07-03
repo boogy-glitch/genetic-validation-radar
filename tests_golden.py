@@ -295,6 +295,38 @@ class ResearchAgentLayer(unittest.TestCase):
         self.assertEqual(before, after, "research agent must not alter the deterministic score")
 
 
+class L2GCausalGate(unittest.TestCase):
+    """L2G causal-gene gate on the GWAS germline tier. TOP/HINT-validated (2026): a GWAS
+    association with LOW locus-to-gene confidence predicts trial success WORSE than no genetic
+    evidence, so it must not be credited as germline. Mendelian/burden grades are never gated."""
+
+    @classmethod
+    def setUpClass(cls):
+        ensg = server._resolve_gene("SOD1")
+        cls.opps = server._gene_disease_opps(ensg)
+        cls.germline = [o for o in cls.opps if o.get("grade") in ("A", "B", "C")]
+
+    def test_gate_invariant_no_weak_l2g_gwas_survives(self):
+        # The gate's guarantee: every surviving GWAS-tier germline opportunity clears the L2G floor.
+        for o in self.germline:
+            if o.get("genetic_tier") == "GWAS":
+                self.assertGreaterEqual(
+                    o.get("l2g_score", 0), server._L2G_GATE,
+                    f"weak-L2G GWAS association leaked through: {o.get('disease_name')} "
+                    f"(L2G {o.get('l2g_score')})")
+
+    def test_mendelian_als_survives_the_gate(self):
+        names = " | ".join(o.get("disease_name", "").lower() for o in self.germline)
+        self.assertIn("amyotrophic lateral sclerosis", names,
+                      "SOD1's Mendelian ALS association must survive (Mendelian is never gated)")
+
+    def test_sod1_gwas_pleiotropy_is_filtered(self):
+        # The canonical low-L2G GWAS false positives must be gone from the germline opportunities.
+        names = " | ".join(o.get("disease_name", "").lower() for o in self.germline)
+        for junk in ("cervical", "diabetes mellitus"):
+            self.assertNotIn(junk, names, f"low-L2G GWAS pleiotropy not filtered: {junk}")
+
+
 if __name__ == "__main__":
     import sys
     # TextTestRunner (unlike unittest.main) does not reset warning filters, so the
