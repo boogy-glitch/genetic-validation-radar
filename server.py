@@ -3376,6 +3376,21 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._send_json({"error": str(exc)}, 500)
 
+        elif path == "/api/research":
+            # LAYER 2 — companion research brief. DELIBERATELY separated from the deterministic
+            # code path above: lazily imported, sandboxed in try/except, and it never feeds back
+            # into any score. If the agent module is absent or errors, the core API is unaffected.
+            g = (params.get("gene") or [""])[0].strip()
+            d = (params.get("disease") or [""])[0].strip() or None
+            if not g:
+                self._send_json({"error": "Missing ?gene= parameter"}, 400)
+                return
+            try:
+                import research_agent
+                self._send_json(research_agent.research_brief(g, d))
+            except Exception as exc:
+                self._send_json({"error": f"research agent unavailable: {exc}"}, 503)
+
         elif path == "/api/landscape":
             g = (params.get("gene") or [""])[0].strip()
             if not g:

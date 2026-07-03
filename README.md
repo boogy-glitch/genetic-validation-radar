@@ -16,6 +16,22 @@ independent of design-based PoS models (rank correlation ≈ 0 across our tests)
 genetically-validated programs those models rate as unremarkable*, and adds signal rather than
 duplicating it.
 
+## Two layers
+
+The design deliberately separates a reproducible score from an AI narrative — so the number you
+act on is always auditable, and the AI never launders its way into it.
+
+- **Layer 1 — the deterministic conviction engine (the star).** Every grade is computed from open
+  data with a fixed, traceable rule set; no LLM in the scoring path. Same inputs → same score,
+  every time, each linking back to its Open Targets evidence.
+- **Layer 2 — a bounded, cited research agent (`research_agent.py`).** A *companion* that enriches a
+  target with a structured, cited markdown brief (genetic validation · mechanism · literature &
+  preprint momentum with a *frontier/emerging-evidence* flag · clinical & competitive landscape ·
+  a BD bottom-line). It is hard-separated from Layer 1: it **reads** the deterministic evidence but
+  **cannot modify, feed into, or override the score** (enforced by a golden test). It is bounded by
+  per-call timeouts and a wall-clock watchdog so it cannot hang, it cites **only** what the open-data
+  tools actually returned, and every brief is labelled *"AI research synthesis — verify citations."*
+
 ## Validation
 
 **1. Held-out curated backtest** ([`backtest.py`](backtest.py)) — a basket of *known* target→indication
@@ -82,13 +98,16 @@ bash start_server.sh                 # then open http://localhost:8788/
 # One-off daily data refresh + shareable HTML report
 bash run_radar.sh && open data/report-latest.html
 
-# Score a gene or a drug from Python
+# Score a gene or a drug from Python  (Layer 1 — deterministic)
 python3 -c "import server, json; print(json.dumps(server.gene_search('SOD1')['genetic_conviction']))"
 python3 -c "import server, json; print(json.dumps(server.gene_search('KRAS')['somatic_counts']))"
 
+# Companion research brief  (Layer 2 — bounded, cited; never alters the score)
+python3 research_agent.py SOD1 "amyotrophic lateral sclerosis"
+
 # Validation + regression tests
 python3 backtest.py
-python3 tests_golden.py               # 18 golden tests
+python3 tests_golden.py               # 20 golden tests (incl. Layer-2 boundedness + score-immutability)
 ```
 
 Requires only Python 3.9+ and network access to the public APIs above.
@@ -107,19 +126,22 @@ python3 benchmark_validation.py --benchmark-dir clinical-trial-outcome-predictio
 - `GET /api/drug?q=NAME` — molecule → target → BD brief (developer, competitive pipeline, verdict)
 - `GET /api/opportunity?gene=X&efo=EFO_ID` — one target × disease deep-dive (germline + somatic axis)
 - `GET /api/landscape?gene=X` — competitor list vs a target (phase, est. time-to-launch, developer)
+- `GET /api/research?gene=X&disease=Y` — **Layer 2** companion research brief (cited; separated from the deterministic path)
 - `GET /api/latest` — daily radar feed · `GET /api/backtest` — held-out validation · `GET /report` — HTML report
 
 ## Repository
 
 | File | Role |
 |---|---|
-| `server.py` | genetics engine + embedded dashboard + JSON API |
+| `server.py` | Layer 1 — genetics engine + embedded dashboard + JSON API |
 | `radar.py` | daily disease→target opportunity run |
 | `pharma_gene_extract.py` | NCT trial-text → target-gene extractor |
+| `research_agent.py` | **Layer 2** — bounded, cited research-brief agent (companion; never alters the score) |
+| `momentum.py` | literature/preprint momentum (Europe PMC) used by the research brief |
 | `backtest.py` | held-out genetics-vs-outcome backtest |
 | `benchmark_validation.py` | TOP/HINT public-benchmark evaluation harness |
 | `report.py` | HTML report renderer |
-| `tests_golden.py` | 18 golden regression tests |
+| `tests_golden.py` | 20 golden regression tests |
 | `diseases.json` | disease universe the radar covers |
 
 ## Built with Claude — Life Sciences hackathon

@@ -45,3 +45,9 @@ hardened_validation.py
 
 # OS
 .DS_Store
+throughput_validation.py
+benchmark_cache/
+tv_batch.py
+phase1_screen.py
+research_cache/
+momentum_thesis.py

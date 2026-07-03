@@ -256,6 +256,45 @@ class BacktestValidation(unittest.TestCase):
         self.assertGreater(mend, base, "Mendelian win-rate must exceed no-genetics baseline")
 
 
+class ResearchAgentLayer(unittest.TestCase):
+    """Layer 2 (companion research brief): must be structured, cited, bounded, and MUST NOT
+    touch the deterministic score."""
+
+    def test_brief_is_structured_cited_and_bounded(self):
+        import time
+        import research_agent
+        t0 = time.time()
+        out = research_agent.research_brief("SOD1", "amyotrophic lateral sclerosis")
+        elapsed = time.time() - t0
+        md = out.get("markdown", "")
+        # bounded (well under the watchdog)
+        self.assertLess(elapsed, 120, "research brief exceeded the time cap")
+        # structured — all five sections present
+        for sec in ("## 1. Genetic validation", "## 2. Mechanism", "## 3. Literature",
+                    "## 4. Clinical", "## 5. Bottom line"):
+            self.assertIn(sec, md, f"missing section: {sec}")
+        # labelled as AI synthesis
+        self.assertIn("AI research synthesis", md)
+        # cited — at least one real link the tools returned (OT evidence / DOI / europepmc)
+        self.assertTrue(any(s in md for s in ("platform.opentargets.org", "doi.org", "europepmc.org")),
+                        "brief has no citations")
+        # snapshotted
+        self.assertTrue(out.get("cached_path"), "brief was not snapshotted")
+
+    def test_agent_does_not_mutate_the_deterministic_score(self):
+        # The deterministic conviction for a gene must be identical before and after a brief runs.
+        import research_agent
+        ensg = server._resolve_gene("SOD1")
+        before = server.genetic_conviction(
+            max((o["grade"] for o in server._gene_disease_opps(ensg) if o.get("grade") in ("A", "B", "C")),
+                key=lambda g: server._CONVICTION_ORD[g], default=None))
+        research_agent.research_brief("SOD1")
+        after = server.genetic_conviction(
+            max((o["grade"] for o in server._gene_disease_opps(ensg) if o.get("grade") in ("A", "B", "C")),
+                key=lambda g: server._CONVICTION_ORD[g], default=None))
+        self.assertEqual(before, after, "research agent must not alter the deterministic score")
+
+
 if __name__ == "__main__":
     import sys
     # TextTestRunner (unlike unittest.main) does not reset warning filters, so the
